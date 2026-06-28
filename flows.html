@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Flipflow — Flujos de Usuario</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+    background: #0c0c0f;
+    color: #e8e8ee;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+    font-size: 13px;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 210px;
+    flex-shrink: 0;
+    background: #0f0f13;
+    border-right: 1px solid #1c1c22;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 0;
+  }
+  .logo { padding: 0 16px 20px; border-bottom: 1px solid #1c1c22; margin-bottom: 16px; }
+  .logo-text { font-size: 15px; font-weight: 700; color: #fff; letter-spacing: -0.02em; }
+  .logo-sub { font-size: 10px; color: #444; margin-top: 2px; }
+  .nav-section { padding: 0 8px; margin-bottom: 12px; }
+  .nav-label { font-size: 10px; font-weight: 600; color: #333; text-transform: uppercase; letter-spacing: 0.08em; padding: 0 8px; margin-bottom: 4px; }
+  .nav-item { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; color: #555; transition: all 0.15s; margin-bottom: 1px; }
+  .nav-item.active { background: #17171f; color: #e8e8ee; }
+  .nav-item:hover:not(.active) { background: #13131a; color: #aaa; }
+  .nav-badge { margin-left: auto; background: #1e1e30; color: #6677ff; font-size: 9px; padding: 1px 5px; border-radius: 10px; font-weight: 600; }
+
+  /* MAIN */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+  /* TOPBAR */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 24px; border-bottom: 1px solid #1c1c22;
+    background: #0c0c0f; flex-shrink: 0;
+  }
+  .topbar-left h2 { font-size: 16px; font-weight: 600; color: #fff; letter-spacing: -0.02em; }
+  .topbar-left p { font-size: 11px; color: #444; margin-top: 2px; }
+  .topbar-right { display: flex; align-items: center; gap: 8px; }
+
+  .range-btn { padding: 5px 12px; border-radius: 6px; font-size: 11px; cursor: pointer; border: 1px solid #222; background: transparent; color: #555; font-family: inherit; transition: all 0.15s; }
+  .range-btn.active, .range-btn:hover { background: #17171f; border-color: #333; color: #ddd; }
+
+  /* VIEW TOGGLE */
+  .view-toggle {
+    display: flex; align-items: center;
+    background: #111116; border: 1px solid #1c1c22;
+    border-radius: 8px; padding: 3px; gap: 2px;
+  }
+  .vt-btn {
+    display: flex; align-items: center; gap: 5px;
+    padding: 5px 10px; border-radius: 6px;
+    font-size: 11px; cursor: pointer; border: none;
+    background: transparent; color: #555; font-family: inherit;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .vt-btn.active { background: #1e1e2e; color: #8899ff; }
+  .vt-btn:hover:not(.active) { color: #aaa; }
+
+  /* METRIC TOGGLE */
+  .metric-toggle {
+    display: flex; align-items: center; gap: 4px;
+    background: #111116; border: 1px solid #1c1c22;
+    border-radius: 8px; padding: 3px;
+  }
+  .mt-btn {
+    padding: 4px 10px; border-radius: 5px;
+    font-size: 10px; cursor: pointer; border: none;
+    background: transparent; color: #555; font-family: inherit;
+    transition: all 0.15s; font-weight: 500;
+  }
+  .mt-btn.active { background: #17171f; color: #ddd; }
+  .mt-btn:hover:not(.active) { color: #aaa; }
+
+  /* CONTENT */
+  .content { flex: 1; overflow-y: auto; padding: 20px 24px; }
+
+  /* FLOW SUMMARY BAR */
+  .summary-bar {
+    display: grid; grid-template-columns: repeat(6, 1fr);
+    gap: 8px; margin-bottom: 18px;
+  }
+  .sum-card {
+    background: #111116; border: 1px solid #1c1c22;
+    border-radius: 8px; padding: 12px;
+    cursor: pointer; transition: border-color 0.15s;
+    position: relative;
+  }
+  .sum-card.selected { border-color: #4466ee; }
+  .sum-card:hover { border-color: #2a2a3a; }
+  .sum-num { font-size: 10px; font-weight: 600; color: #333; margin-bottom: 4px; }
+  .sum-name { font-size: 10px; color: #666; line-height: 1.3; margin-bottom: 8px; }
+  .sum-pct { font-size: 18px; font-weight: 700; color: #fff; }
+  .sum-sub { font-size: 10px; color: #444; margin-top: 1px; }
+  .sum-bar-track { height: 3px; background: #1c1c22; border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .sum-bar-fill { height: 100%; border-radius: 2px; }
+
+  /* ======== FUNNEL VIEW ======== */
+  #view-funnel { display: none; }
+  .funnels-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  .funnel-card {
+    background: #111116; border: 1px solid #1c1c22;
+    border-radius: 10px; padding: 16px;
+  }
+  .funnel-header { margin-bottom: 14px; }
+  .funnel-title { font-size: 12px; font-weight: 600; color: #ccc; margin-bottom: 3px; }
+  .funnel-meta { font-size: 10px; color: #444; }
+  .funnel-steps { display: flex; flex-direction: column; gap: 0; }
+  .funnel-step { position: relative; }
+  .step-bar-wrap {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 2px;
+  }
+  .step-label { font-size: 10px; color: #777; width: 130px; flex-shrink: 0; line-height: 1.3; }
+  .step-track { flex: 1; height: 24px; background: #0f0f13; border-radius: 4px; overflow: hidden; position: relative; }
+  .step-fill {
+    height: 100%; border-radius: 4px;
+    display: flex; align-items: center; padding-left: 8px;
+    font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.9);
+    white-space: nowrap; transition: width 0.6s ease;
+  }
+  .step-pct { font-size: 10px; color: #888; width: 34px; text-align: right; flex-shrink: 0; }
+  .step-drop {
+    display: flex; align-items: center; padding: 2px 0 2px 138px;
+    font-size: 9px; color: #ee5544; margin-bottom: 3px;
+  }
+  .step-drop::before { content: '↓'; margin-right: 3px; }
+  .funnel-footer {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 12px; padding-top: 10px; border-top: 1px solid #1a1a22;
+  }
+  .ff-stat { text-align: center; }
+  .ff-label { font-size: 9px; color: #444; text-transform: uppercase; letter-spacing: 0.05em; }
+  .ff-val { font-size: 13px; font-weight: 600; color: #ddd; margin-top: 1px; }
+
+  /* ======== SANKEY VIEW ======== */
+  #view-sankey { display: none; }
+  .sankey-wrap { width: 100%; overflow-x: auto; }
+
+  /* ======== COMPARE VIEW ======== */
+  #view-compare { display: none; }
+  .compare-table {
+    background: #111116; border: 1px solid #1c1c22;
+    border-radius: 10px; overflow: hidden; width: 100%;
+  }
+  .ct-head {
+    display: grid;
+    grid-template-columns: 220px 1fr 1fr 1fr 1fr 80px;
+    background: #0f0f13; border-bottom: 1px solid #1c1c22;
+    padding: 10px 16px; gap: 8px;
+  }
+  .ct-head-cell { font-size: 10px; font-weight: 600; color: #444; text-transform: uppercase; letter-spacing: 0.06em; }
+  .ct-row {
+    display: grid;
+    grid-template-columns: 220px 1fr 1fr 1fr 1fr 80px;
+    padding: 14px 16px; gap: 8px;
+    border-bottom: 1px solid #151519;
+    align-items: center;
+    transition: background 0.1s;
+    cursor: pointer;
+  }
+  .ct-row:last-child { border-bottom: none; }
+  .ct-row:hover { background: #13131a; }
+  .ct-flow-name { font-size: 11px; color: #ccc; font-weight: 500; }
+  .ct-flow-sub { font-size: 10px; color: #444; margin-top: 1px; }
+  .ct-cell { font-size: 12px; color: #ddd; }
+  .ct-cell.good { color: #44bb66; }
+  .ct-cell.warn { color: #f0a030; }
+  .ct-cell.bad { color: #ee5544; }
+  .completion-bar {
+    height: 6px; background: #1c1c22; border-radius: 3px;
+    overflow: hidden; margin-top: 4px; width: 100%;
+  }
+  .completion-fill { height: 100%; border-radius: 3px; }
+  .ct-badge {
+    font-size: 9px; padding: 2px 6px; border-radius: 4px;
+    font-weight: 600; text-align: center;
+  }
+  .badge-high { background: #0a1a10; color: #44bb66; }
+  .badge-mid { background: #1a1000; color: #f0a030; }
+  .badge-low { background: #1a0f0f; color: #ee5544; }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="logo">
+    <div class="logo-text">Flipflow</div>
+    <div class="logo-sub">Analytics Platform</div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Overview</div>
+    <div class="nav-item" onclick="location.href='analytics.html'">◈ &nbsp;Dashboard</div>
+    <div class="nav-item active">⟳ &nbsp;Flujos de usuario</div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Producto</div>
+    <div class="nav-item">◉ &nbsp;Eventos clave</div>
+    <div class="nav-item">⬡ &nbsp;Tyrell AI <span class="nav-badge">NEW</span></div>
+    <div class="nav-item">⊞ &nbsp;API Usage</div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Cuentas</div>
+    <div class="nav-item">◫ &nbsp;Por empresa</div>
+    <div class="nav-item">◷ &nbsp;Por usuario</div>
+  </div>
+  <div style="margin-top:auto;padding:0 8px">
+    <div class="nav-item">⚙ &nbsp;Configuración</div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <h2>Flujos de usuario</h2>
+      <p>6 flujos críticos · Tasa de completitud, abandono y tiempo por paso</p>
+    </div>
+    <div class="topbar-right">
+      <!-- Metric toggle -->
+      <div class="metric-toggle">
+        <button class="mt-btn active" onclick="setMetric('completion')">Completitud</button>
+        <button class="mt-btn" onclick="setMetric('dropoff')">Abandono</button>
+        <button class="mt-btn" onclick="setMetric('time')">Tiempo</button>
+      </div>
+      <!-- Range -->
+      <button class="range-btn">7d</button>
+      <button class="range-btn active">30d</button>
+      <button class="range-btn">90d</button>
+      <!-- View toggle -->
+      <div class="view-toggle">
+        <button class="vt-btn active" onclick="setView('funnel')" id="btn-funnel">▤ Funnel</button>
+        <button class="vt-btn" onclick="setView('sankey')" id="btn-sankey">⇌ Sankey</button>
+        <button class="vt-btn" onclick="setView('compare')" id="btn-compare">⊟ Comparar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- SUMMARY BAR — always visible -->
+    <div class="summary-bar">
+      <div class="sum-card selected" onclick="selectFlow(0, this)">
+        <div class="sum-num">01</div>
+        <div class="sum-name">Create dashboard → Save custom report</div>
+        <div class="sum-pct">72%</div>
+        <div class="sum-sub">completan</div>
+        <div class="sum-bar-track"><div class="sum-bar-fill" style="width:72%;background:#4466ee"></div></div>
+      </div>
+      <div class="sum-card" onclick="selectFlow(1, this)">
+        <div class="sum-num">02</div>
+        <div class="sum-name">Edit custom report → Save</div>
+        <div class="sum-pct">88%</div>
+        <div class="sum-sub">completan</div>
+        <div class="sum-bar-track"><div class="sum-bar-fill" style="width:88%;background:#44bb66"></div></div>
+      </div>
+      <div class="sum-card" onclick="selectFlow(2, this)">
+        <div class="sum-num">03</div>
+        <div class="sum-name">Create report → Save custom report</div>
+        <div class="sum-pct">61%</div>
+        <div class="sum-sub">completan</div>
+        <div class="sum-bar-track"><div class="sum-bar-fill" style="width:61%;background:#f0a030"></div></div>
+      </div>
+      <div class="sum-card" onclick="selectFlow(3, this)">
+        <div class="sum-num">04</div>
+        <div class="sum-name">Create report → Download</div>
+        <div class="sum-pct">54%</div>
+        <div class="sum-sub">completan</div>
+        <div class="sum-bar-track"><div class="sum-bar-fill" style="width:54%;background:#f0a030"></div></div>
+      </div>
+      <div class="sum-card" onclick="selectFlow(4, this)">
+        <div class="sum-num">05</div>
+        <div class="sum-name">Clone dashboard → Save changes</div>
+        <div class="sum-pct">79%</div>
+        <div class="sum-sub">completan</div>
+        <div class="sum-bar-track"><div class="sum-bar-fill" style="width:79%;background:#4466ee"></div></div>
+      </div>
+      <div class="sum-card" onclick="selectFlow(5, this)">
+        <div class="sum-num">06</div>
+        <div class="sum-name">Open widget → Save custom report</div>
+        <div class="sum-pct">43%</div>
+        <div class="sum-sub">completan</div>
+        <div class="sum-bar-track"><div class="sum-bar-fill" style="width:43%;background:#ee5544"></div></div>
+      </div>
+    </div>
+
+    <!-- ===== FUNNEL VIEW ===== -->
+    <div id="view-funnel">
+      <div class="funnels-grid">
+
+        <!-- Flujo 1 -->
+        <div class="funnel-card">
+          <div class="funnel-header">
+            <div class="funnel-title">① Create dashboard → Save custom report</div>
+            <div class="funnel-meta">847 usuarios iniciaron este flujo este mes</div>
+          </div>
+          <div class="funnel-steps">
+            <div class="funnel-step">
+              <div class="step-bar-wrap">
+                <div class="step-label">Abre nuevo dashboard</div>
+                <div class="step-track"><div class="step-fill" style="width:100%;background:#4466ee">847</div></div>
+                <div class="step-pct">100%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−6% · Salen sin añadir widgets</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Añade al menos 1 widget</div>
+                <div class="step-track"><div class="step-fill" style="width:94%;background:#4466ee">796</div></div>
+                <div class="step-pct">94%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−11% · No exploran más</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Interactúa con filtros</div>
+                <div class="step-track"><div class="step-fill" style="width:83%;background:#4466ee">703</div></div>
+                <div class="step-pct">83%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−11% · Abandona sin guardar</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Guarda como custom report</div>
+                <div class="step-track"><div class="step-fill" style="width:72%;background:#4466ee">610</div></div>
+                <div class="step-pct">72%</div>
+              </div>
+            </div>
+          </div>
+          <div class="funnel-footer">
+            <div class="ff-stat"><div class="ff-label">Completitud</div><div class="ff-val" style="color:#4466ee">72%</div></div>
+            <div class="ff-stat"><div class="ff-label">Mayor caída</div><div class="ff-val" style="color:#ee5544">Paso 3→4</div></div>
+            <div class="ff-stat"><div class="ff-label">Tiempo medio</div><div class="ff-val">6m 48s</div></div>
+          </div>
+        </div>
+
+        <!-- Flujo 2 -->
+        <div class="funnel-card">
+          <div class="funnel-header">
+            <div class="funnel-title">② Edit custom report → Save changes</div>
+            <div class="funnel-meta">1,203 usuarios iniciaron este flujo este mes</div>
+          </div>
+          <div class="funnel-steps">
+            <div class="funnel-step">
+              <div class="step-bar-wrap">
+                <div class="step-label">Abre custom report</div>
+                <div class="step-track"><div class="step-fill" style="width:100%;background:#44bb66">1203</div></div>
+                <div class="step-pct">100%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−5% · Solo lectura</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Entra en modo edición</div>
+                <div class="step-track"><div class="step-fill" style="width:95%;background:#44bb66">1143</div></div>
+                <div class="step-pct">95%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−4% · Revierten cambios</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Modifica filtro o gráfico</div>
+                <div class="step-track"><div class="step-fill" style="width:91%;background:#44bb66">1095</div></div>
+                <div class="step-pct">91%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−3% · Cierra sin guardar</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Guarda cambios</div>
+                <div class="step-track"><div class="step-fill" style="width:88%;background:#44bb66">1059</div></div>
+                <div class="step-pct">88%</div>
+              </div>
+            </div>
+          </div>
+          <div class="funnel-footer">
+            <div class="ff-stat"><div class="ff-label">Completitud</div><div class="ff-val" style="color:#44bb66">88%</div></div>
+            <div class="ff-stat"><div class="ff-label">Mayor caída</div><div class="ff-val" style="color:#ee5544">Paso 1→2</div></div>
+            <div class="ff-stat"><div class="ff-label">Tiempo medio</div><div class="ff-val">3m 12s</div></div>
+          </div>
+        </div>
+
+        <!-- Flujo 3 -->
+        <div class="funnel-card">
+          <div class="funnel-header">
+            <div class="funnel-title">③ Create report → Save custom report</div>
+            <div class="funnel-meta">562 usuarios iniciaron este flujo este mes</div>
+          </div>
+          <div class="funnel-steps">
+            <div class="funnel-step">
+              <div class="step-bar-wrap">
+                <div class="step-label">Crea nuevo reporte</div>
+                <div class="step-track"><div class="step-fill" style="width:100%;background:#f0a030">562</div></div>
+                <div class="step-pct">100%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−14% · No aplican filtros</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Aplica al menos 1 filtro</div>
+                <div class="step-track"><div class="step-fill" style="width:86%;background:#f0a030">483</div></div>
+                <div class="step-pct">86%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−9% · No cambian visualización</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Cambia tipo de gráfico</div>
+                <div class="step-track"><div class="step-fill" style="width:77%;background:#f0a030">433</div></div>
+                <div class="step-pct">77%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−16% · Abandonan o descargan</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Guarda como custom report</div>
+                <div class="step-track"><div class="step-fill" style="width:61%;background:#f0a030">343</div></div>
+                <div class="step-pct">61%</div>
+              </div>
+            </div>
+          </div>
+          <div class="funnel-footer">
+            <div class="ff-stat"><div class="ff-label">Completitud</div><div class="ff-val" style="color:#f0a030">61%</div></div>
+            <div class="ff-stat"><div class="ff-label">Mayor caída</div><div class="ff-val" style="color:#ee5544">Paso 3→4</div></div>
+            <div class="ff-stat"><div class="ff-label">Tiempo medio</div><div class="ff-val">9m 05s</div></div>
+          </div>
+        </div>
+
+        <!-- Flujo 4 -->
+        <div class="funnel-card">
+          <div class="funnel-header">
+            <div class="funnel-title">④ Create report → Download</div>
+            <div class="funnel-meta">389 usuarios iniciaron este flujo este mes</div>
+          </div>
+          <div class="funnel-steps">
+            <div class="funnel-step">
+              <div class="step-bar-wrap">
+                <div class="step-label">Crea nuevo reporte</div>
+                <div class="step-track"><div class="step-fill" style="width:100%;background:#f0a030">389</div></div>
+                <div class="step-pct">100%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−22% · No configuran</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Aplica filtros / gráficos</div>
+                <div class="step-track"><div class="step-fill" style="width:78%;background:#f0a030">304</div></div>
+                <div class="step-pct">78%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−24% · Guardan en cambio</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Hace clic en Descargar</div>
+                <div class="step-track"><div class="step-fill" style="width:54%;background:#f0a030">210</div></div>
+                <div class="step-pct">54%</div>
+              </div>
+            </div>
+          </div>
+          <div class="funnel-footer">
+            <div class="ff-stat"><div class="ff-label">Completitud</div><div class="ff-val" style="color:#f0a030">54%</div></div>
+            <div class="ff-stat"><div class="ff-label">Mayor caída</div><div class="ff-val" style="color:#ee5544">Paso 2→3</div></div>
+            <div class="ff-stat"><div class="ff-label">Tiempo medio</div><div class="ff-val">4m 30s</div></div>
+          </div>
+        </div>
+
+        <!-- Flujo 5 -->
+        <div class="funnel-card">
+          <div class="funnel-header">
+            <div class="funnel-title">⑤ Clone dashboard → Save changes</div>
+            <div class="funnel-meta">298 usuarios iniciaron este flujo este mes</div>
+          </div>
+          <div class="funnel-steps">
+            <div class="funnel-step">
+              <div class="step-bar-wrap">
+                <div class="step-label">Clona dashboard</div>
+                <div class="step-track"><div class="step-fill" style="width:100%;background:#4466ee">298</div></div>
+                <div class="step-pct">100%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−8% · Solo ven, no editan</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Modifica algún widget</div>
+                <div class="step-track"><div class="step-fill" style="width:92%;background:#4466ee">274</div></div>
+                <div class="step-pct">92%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−7% · Añaden sin guardar</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Añade nuevo widget</div>
+                <div class="step-track"><div class="step-fill" style="width:85%;background:#4466ee">253</div></div>
+                <div class="step-pct">85%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−6% · Abandona</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Guarda cambios</div>
+                <div class="step-track"><div class="step-fill" style="width:79%;background:#4466ee">235</div></div>
+                <div class="step-pct">79%</div>
+              </div>
+            </div>
+          </div>
+          <div class="funnel-footer">
+            <div class="ff-stat"><div class="ff-label">Completitud</div><div class="ff-val" style="color:#4466ee">79%</div></div>
+            <div class="ff-stat"><div class="ff-label">Mayor caída</div><div class="ff-val" style="color:#ee5544">Paso 1→2</div></div>
+            <div class="ff-stat"><div class="ff-val">5m 20s</div><div class="ff-label">Tiempo medio</div></div>
+          </div>
+        </div>
+
+        <!-- Flujo 6 -->
+        <div class="funnel-card">
+          <div class="funnel-header">
+            <div class="funnel-title">⑥ Open widget → Save custom report</div>
+            <div class="funnel-meta">731 usuarios iniciaron este flujo este mes</div>
+          </div>
+          <div class="funnel-steps">
+            <div class="funnel-step">
+              <div class="step-bar-wrap">
+                <div class="step-label">Abre widget</div>
+                <div class="step-track"><div class="step-fill" style="width:100%;background:#ee5544">731</div></div>
+                <div class="step-pct">100%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−29% · Solo consultan</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Aplica filtros / gráficos</div>
+                <div class="step-track"><div class="step-fill" style="width:71%;background:#ee5544">519</div></div>
+                <div class="step-pct">71%</div>
+              </div>
+            </div>
+            <div class="funnel-step">
+              <div class="step-drop">−28% · No convierten</div>
+              <div class="step-bar-wrap">
+                <div class="step-label">Guarda como custom report</div>
+                <div class="step-track"><div class="step-fill" style="width:43%;background:#ee5544">314</div></div>
+                <div class="step-pct">43%</div>
+              </div>
+            </div>
+          </div>
+          <div style="background:#180f0f;border:1px solid #2a1515;border-radius:6px;padding:8px 10px;margin-top:10px;font-size:10px;color:#cc6655;line-height:1.4">
+            ⚠️ Flujo con mayor caída. El paso widget → custom report tiene 28pp de pérdida. Posible fricción en el CTA de guardar.
+          </div>
+          <div class="funnel-footer">
+            <div class="ff-stat"><div class="ff-label">Completitud</div><div class="ff-val" style="color:#ee5544">43%</div></div>
+            <div class="ff-stat"><div class="ff-label">Mayor caída</div><div class="ff-val" style="color:#ee5544">Paso 2→3</div></div>
+            <div class="ff-stat"><div class="ff-label">Tiempo medio</div><div class="ff-val">2m 55s</div></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ===== SANKEY VIEW ===== -->
+    <div id="view-sankey">
+      <div style="background:#111116;border:1px solid #1c1c22;border-radius:10px;padding:20px;">
+        <svg width="100%" height="420" viewBox="0 0 900 420" style="overflow:visible">
+          <defs>
+            <linearGradient id="sg1" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#4466ee" stop-opacity="0.6"/>
+              <stop offset="100%" stop-color="#44bb66" stop-opacity="0.6"/>
+            </linearGradient>
+            <linearGradient id="sg2" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#4466ee" stop-opacity="0.5"/>
+              <stop offset="100%" stop-color="#f0a030" stop-opacity="0.5"/>
+            </linearGradient>
+            <linearGradient id="sg3" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#4466ee" stop-opacity="0.3"/>
+              <stop offset="100%" stop-color="#ee5544" stop-opacity="0.3"/>
+            </linearGradient>
+            <linearGradient id="sg4" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#f0a030" stop-opacity="0.5"/>
+              <stop offset="100%" stop-color="#44bb66" stop-opacity="0.5"/>
+            </linearGradient>
+            <linearGradient id="sg5" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#f0a030" stop-opacity="0.4"/>
+              <stop offset="100%" stop-color="#ee5544" stop-opacity="0.4"/>
+            </linearGradient>
+          </defs>
+
+          <!-- COLUMN LABELS -->
+          <text x="10" y="16" font-size="10" fill="#444" font-family="sans-serif" font-weight="600">INICIO</text>
+          <text x="310" y="16" font-size="10" fill="#444" font-family="sans-serif" font-weight="600">ACCIÓN INTERMEDIA</text>
+          <text x="640" y="16" font-size="10" fill="#444" font-family="sans-serif" font-weight="600">RESULTADO FINAL</text>
+
+          <!-- ===== COLUMN 1: Entry points ===== -->
+          <!-- Dashboard -->
+          <rect x="10" y="30" width="120" height="80" rx="6" fill="#1a1a2e" stroke="#4466ee" stroke-width="1"/>
+          <text x="70" y="66" text-anchor="middle" font-size="11" fill="#aabbff" font-family="sans-serif" font-weight="600">Dashboard</text>
+          <text x="70" y="82" text-anchor="middle" font-size="10" fill="#4466ee" font-family="sans-serif">1,145 usuarios</text>
+          <text x="70" y="96" text-anchor="middle" font-size="9" fill="#444" font-family="sans-serif">Create / Clone / Edit</text>
+
+          <!-- Report -->
+          <rect x="10" y="130" width="120" height="70" rx="6" fill="#1a1400" stroke="#f0a030" stroke-width="1"/>
+          <text x="70" y="162" text-anchor="middle" font-size="11" fill="#ffcc66" font-family="sans-serif" font-weight="600">Report</text>
+          <text x="70" y="178" text-anchor="middle" font-size="10" fill="#f0a030" font-family="sans-serif">951 usuarios</text>
+          <text x="70" y="192" text-anchor="middle" font-size="9" fill="#665500" font-family="sans-serif">Create / Configure</text>
+
+          <!-- Widget -->
+          <rect x="10" y="220" width="120" height="60" rx="6" fill="#180f0f" stroke="#ee5544" stroke-width="1"/>
+          <text x="70" y="248" text-anchor="middle" font-size="11" fill="#ffaa99" font-family="sans-serif" font-weight="600">Widget</text>
+          <text x="70" y="264" text-anchor="middle" font-size="10" fill="#ee5544" font-family="sans-serif">731 usuarios</text>
+
+          <!-- ===== FLOWS col1 → col2 ===== -->
+          <!-- Dashboard → Guarda -->
+          <path d="M130,70 C250,70 250,100 310,100" stroke="url(#sg1)" stroke-width="28" fill="none" opacity="0.7"/>
+          <!-- Dashboard → Filtra/edita -->
+          <path d="M130,88 C250,88 250,190 310,190" stroke="url(#sg2)" stroke-width="14" fill="none" opacity="0.6"/>
+          <!-- Dashboard → Abandona -->
+          <path d="M130,98 C250,98 250,310 310,310" stroke="url(#sg3)" stroke-width="8" fill="none" opacity="0.5"/>
+          <!-- Report → Filtra/edita -->
+          <path d="M130,155 C250,155 250,210 310,210" stroke="url(#sg4)" stroke-width="22" fill="none" opacity="0.6"/>
+          <!-- Report → Abandona -->
+          <path d="M130,175 C250,175 250,330 310,330" stroke="url(#sg5)" stroke-width="12" fill="none" opacity="0.5"/>
+          <!-- Widget → Filtra/edita -->
+          <path d="M130,248 C250,248 250,230 310,230" stroke="#ee5544" stroke-width="18" fill="none" opacity="0.3"/>
+
+          <!-- ===== COLUMN 2: Mid actions ===== -->
+          <!-- Guarda/completa -->
+          <rect x="310" y="75" width="130" height="55" rx="6" fill="#0a1a10" stroke="#44bb66" stroke-width="1"/>
+          <text x="375" y="100" text-anchor="middle" font-size="11" fill="#88ddaa" font-family="sans-serif" font-weight="600">Guarda / Completa</text>
+          <text x="375" y="116" text-anchor="middle" font-size="10" fill="#44bb66" font-family="sans-serif">1,059 usuarios</text>
+
+          <!-- Filtra, edita -->
+          <rect x="310" y="170" width="130" height="75" rx="6" fill="#101020" stroke="#5566ee" stroke-width="1"/>
+          <text x="375" y="200" text-anchor="middle" font-size="11" fill="#aabbff" font-family="sans-serif" font-weight="600">Filtra / Configura</text>
+          <text x="375" y="216" text-anchor="middle" font-size="10" fill="#5566ee" font-family="sans-serif">1,514 usuarios</text>
+          <text x="375" y="232" text-anchor="middle" font-size="9" fill="#333" font-family="sans-serif">Dimensions, gráficos, filtros</text>
+
+          <!-- Abandona -->
+          <rect x="310" y="295" width="130" height="50" rx="6" fill="#180f0f" stroke="#333" stroke-width="1"/>
+          <text x="375" y="318" text-anchor="middle" font-size="11" fill="#666" font-family="sans-serif" font-weight="600">Abandona</text>
+          <text x="375" y="334" text-anchor="middle" font-size="10" fill="#ee5544" font-family="sans-serif">254 usuarios</text>
+
+          <!-- ===== FLOWS col2 → col3 ===== -->
+          <!-- Guarda → Custom report -->
+          <path d="M440,100 C570,100 570,100 630,100" stroke="#44bb66" stroke-width="26" fill="none" opacity="0.5"/>
+          <!-- Filtra → Custom report -->
+          <path d="M440,195 C570,195 570,130 630,130" stroke="#5566ee" stroke-width="18" fill="none" opacity="0.5"/>
+          <!-- Filtra → Descarga -->
+          <path d="M440,215 C570,215 570,220 630,220" stroke="#5566ee" stroke-width="14" fill="none" opacity="0.4"/>
+          <!-- Filtra → Abandona col3 -->
+          <path d="M440,230 C570,230 570,320 630,320" stroke="#5566ee" stroke-width="10" fill="none" opacity="0.3"/>
+          <!-- Abandona col2 → Abandona col3 -->
+          <path d="M440,318 C570,318 570,340 630,340" stroke="#333" stroke-width="8" fill="none" opacity="0.5"/>
+
+          <!-- ===== COLUMN 3: Results ===== -->
+          <!-- Custom report saved -->
+          <rect x="630" y="75" width="140" height="70" rx="6" fill="#0a1a10" stroke="#44bb66" stroke-width="1.5"/>
+          <text x="700" y="107" text-anchor="middle" font-size="11" fill="#88ddaa" font-family="sans-serif" font-weight="600">Custom Report</text>
+          <text x="700" y="123" text-anchor="middle" font-size="11" fill="#88ddaa" font-family="sans-serif" font-weight="600">guardado</text>
+          <text x="700" y="138" text-anchor="middle" font-size="10" fill="#44bb66" font-family="sans-serif">1,306 usuarios (47%)</text>
+
+          <!-- Descarga -->
+          <rect x="630" y="195" width="140" height="55" rx="6" fill="#101015" stroke="#5566ee" stroke-width="1"/>
+          <text x="700" y="220" text-anchor="middle" font-size="11" fill="#aabbff" font-family="sans-serif" font-weight="600">Reporte descargado</text>
+          <text x="700" y="236" text-anchor="middle" font-size="10" fill="#5566ee" font-family="sans-serif">589 usuarios (21%)</text>
+
+          <!-- Abandona -->
+          <rect x="630" y="305" width="140" height="50" rx="6" fill="#0f0f0f" stroke="#1c1c22" stroke-width="1"/>
+          <text x="700" y="328" text-anchor="middle" font-size="11" fill="#444" font-family="sans-serif" font-weight="600">Sin completar</text>
+          <text x="700" y="344" text-anchor="middle" font-size="10" fill="#ee5544" font-family="sans-serif">932 usuarios (33%)</text>
+
+          <!-- ===== LEGEND ===== -->
+          <rect x="10" y="390" width="10" height="10" rx="2" fill="#44bb66"/>
+          <text x="26" y="400" font-size="10" fill="#666" font-family="sans-serif">Flujo completado</text>
+          <rect x="130" y="390" width="10" height="10" rx="2" fill="#5566ee"/>
+          <text x="146" y="400" font-size="10" fill="#666" font-family="sans-serif">En progreso / configura</text>
+          <rect x="290" y="390" width="10" height="10" rx="2" fill="#ee5544"/>
+          <text x="306" y="400" font-size="10" fill="#666" font-family="sans-serif">Abandono</text>
+          <text x="500" y="400" font-size="10" fill="#444" font-family="sans-serif">Grosor = volumen de usuarios</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- ===== COMPARE VIEW ===== -->
+    <div id="view-compare">
+      <div class="compare-table">
+        <div class="ct-head">
+          <div class="ct-head-cell">Flujo</div>
+          <div class="ct-head-cell">Usuarios</div>
+          <div class="ct-head-cell">Completitud</div>
+          <div class="ct-head-cell">Mayor caída</div>
+          <div class="ct-head-cell">Tiempo medio</div>
+          <div class="ct-head-cell">Estado</div>
+        </div>
+
+        <div class="ct-row">
+          <div>
+            <div class="ct-flow-name">② Edit custom report → Save</div>
+            <div class="ct-flow-sub">Flujo más eficiente</div>
+          </div>
+          <div class="ct-cell">1,203</div>
+          <div>
+            <div class="ct-cell good">88%</div>
+            <div class="completion-bar"><div class="completion-fill" style="width:88%;background:#44bb66"></div></div>
+          </div>
+          <div class="ct-cell good">Paso 1→2 · −5%</div>
+          <div class="ct-cell">3m 12s</div>
+          <div><span class="ct-badge badge-high">Óptimo</span></div>
+        </div>
+
+        <div class="ct-row">
+          <div>
+            <div class="ct-flow-name">⑤ Clone dashboard → Save changes</div>
+            <div class="ct-flow-sub">Alta intención de personalización</div>
+          </div>
+          <div class="ct-cell">298</div>
+          <div>
+            <div class="ct-cell good">79%</div>
+            <div class="completion-bar"><div class="completion-fill" style="width:79%;background:#44bb66"></div></div>
+          </div>
+          <div class="ct-cell warn">Paso 1→2 · −8%</div>
+          <div class="ct-cell">5m 20s</div>
+          <div><span class="ct-badge badge-high">Óptimo</span></div>
+        </div>
+
+        <div class="ct-row">
+          <div>
+            <div class="ct-flow-name">① Create dashboard → Save custom report</div>
+            <div class="ct-flow-sub">Flujo más frecuente</div>
+          </div>
+          <div class="ct-cell">847</div>
+          <div>
+            <div class="ct-cell" style="color:#4466ee">72%</div>
+            <div class="completion-bar"><div class="completion-fill" style="width:72%;background:#4466ee"></div></div>
+          </div>
+          <div class="ct-cell warn">Paso 3→4 · −11%</div>
+          <div class="ct-cell">6m 48s</div>
+          <div><span class="ct-badge badge-mid">Revisar</span></div>
+        </div>
+
+        <div class="ct-row">
+          <div>
+            <div class="ct-flow-name">③ Create report → Save custom report</div>
+            <div class="ct-flow-sub">Alta exploración antes de guardar</div>
+          </div>
+          <div class="ct-cell">562</div>
+          <div>
+            <div class="ct-cell warn">61%</div>
+            <div class="completion-bar"><div class="completion-fill" style="width:61%;background:#f0a030"></div></div>
+          </div>
+          <div class="ct-cell bad">Paso 3→4 · −16%</div>
+          <div class="ct-cell">9m 05s</div>
+          <div><span class="ct-badge badge-mid">Revisar</span></div>
+        </div>
+
+        <div class="ct-row">
+          <div>
+            <div class="ct-flow-name">④ Create report → Download</div>
+            <div class="ct-flow-sub">Uso puntual sin guardar</div>
+          </div>
+          <div class="ct-cell">389</div>
+          <div>
+            <div class="ct-cell warn">54%</div>
+            <div class="completion-bar"><div class="completion-fill" style="width:54%;background:#f0a030"></div></div>
+          </div>
+          <div class="ct-cell bad">Paso 2→3 · −24%</div>
+          <div class="ct-cell">4m 30s</div>
+          <div><span class="ct-badge badge-mid">Revisar</span></div>
+        </div>
+
+        <div class="ct-row">
+          <div>
+            <div class="ct-flow-name">⑥ Open widget → Save custom report</div>
+            <div class="ct-flow-sub">Mayor fricción detectada</div>
+          </div>
+          <div class="ct-cell">731</div>
+          <div>
+            <div class="ct-cell bad">43%</div>
+            <div class="completion-bar"><div class="completion-fill" style="width:43%;background:#ee5544"></div></div>
+          </div>
+          <div class="ct-cell bad">Paso 2→3 · −28%</div>
+          <div class="ct-cell">2m 55s</div>
+          <div><span class="ct-badge badge-low">Crítico</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // View toggle
+  function setView(view) {
+    ['funnel','sankey','compare'].forEach(v => {
+      document.getElementById('view-' + v).style.display = 'none';
+      document.getElementById('btn-' + v).classList.remove('active');
+    });
+    document.getElementById('view-' + view).style.display = 'block';
+    document.getElementById('btn-' + view).classList.add('active');
+  }
+
+  // Metric toggle
+  function setMetric(m) {
+    document.querySelectorAll('.mt-btn').forEach(b => b.classList.remove('active'));
+    event.target.classList.add('active');
+  }
+
+  // Flow select in summary bar
+  function selectFlow(idx, el) {
+    document.querySelectorAll('.sum-card').forEach(c => c.classList.remove('selected'));
+    el.classList.add('selected');
+  }
+
+  // Init
+  setView('funnel');
+</script>
+</body>
+</html>
